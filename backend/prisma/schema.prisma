@@ -1,0 +1,212 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Customer {
+  id             Int             @id @default(autoincrement())
+  name           String
+  phone          String
+  address        String
+  taxId          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  invoices       Invoice[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model Product {
+  id              Int               @id @default(autoincrement())
+  name            String            @unique
+  pricePerKg      Float
+  description     String?
+  gradesConfig    String?           // JSON string storing active grades and prices: [{"code":"7","name":"เบอร์ 7","price":120,"enabled":true},...]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  stocks          Stock[]
+  stockIntakeItems StockIntakeItem[]
+}
+
+model Supplier {
+  id          Int           @id @default(autoincrement())
+  name        String        // ชื่อสวนส้ม / เกษตรกรผู้ขาย
+  phone       String        // เบอร์โทร
+  address     String?       // ที่ตั้งสวนส้ม
+  taxId       String?       // เลขบัตรประชาชน / เลขผู้เสียภาษี
+  bankName    String?       // ธนาคารสำหรับรับโอนเงิน
+  bankAccount String?       // เลขที่บัญชีธนาคาร
+  remarks     String?       // หมายเหตุ เช่น พันธุ์หลัก, มาตรฐาน GAP
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  intakes     StockIntake[]
+}
+
+model Invoice {
+  id           Int           @id @default(autoincrement())
+  invoiceNo    String        @unique
+  customerId   Int
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  invoiceDate  DateTime      @default(now())
+  status       String        @default("PENDING") // PENDING, PAID, CANCELLED
+  subTotal     Float
+  vatRate      Float         @default(7.0)
+  vatAmount    Float
+  discount     Float         @default(0.0)
+  waxBaskets   Float?        @default(0.0)
+  waxRate      Float?        @default(0.0)
+  waxAmount    Float?        @default(0.0)
+  paperRate    Float?        @default(0.0)
+  paperAmount  Float?        @default(0.0)
+  transportFee Float?        @default(0.0)
+  waxTotal     Float?        @default(0.0)
+  grandTotal   Float
+  remarks      String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  items        InvoiceItem[]
+}
+
+model InvoiceItem {
+  id          Int      @id @default(autoincrement())
+  invoiceId   Int
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId   Int?
+  productName String
+  baskets     Float?   @default(0.0)
+  remainderKg Float?   @default(0.0)
+  pricePerKg  Float
+  weightKg    Float
+  amount      Float
+  createdAt   DateTime @default(now())
+}
+
+model PurchaseOrder {
+  id              Int                 @id @default(autoincrement())
+  poNo            String              @unique
+  customerId      Int
+  customer        Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  orderDate       DateTime            @default(now())
+  deliveryDate    DateTime?
+  deliveryAddress String?
+  status          String              @default("PENDING") // PENDING, APPROVED, DELIVERED, CANCELLED
+  remarks         String?
+  subTotal        Float
+  vatRate         Float               @default(7.0)
+  vatAmount       Float
+  discount        Float               @default(0.0)
+  grandTotal      Float
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  items           PurchaseOrderItem[]
+}
+
+model PurchaseOrderItem {
+  id              Int           @id @default(autoincrement())
+  purchaseOrderId Int
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       Int?
+  productName     String
+  pricePerKg      Float
+  weightKg        Float
+  amount          Float
+  createdAt       DateTime      @default(now())
+}
+
+model CompanySettings {
+  id                Int      @id @default(1)
+  companyName       String   @default("บิลส้ม (Bill-Som)")
+  address           String   @default("456 หมู่ 2 ต.ดงคู่ อ.ศรีสัชนาลัย จ.สุโขทัย 64130")
+  phone             String   @default("088-999-8888")
+  taxId             String   @default("0994000165432")
+  bookNo            String   @default("01")
+  bankName          String   @default("ธนาคารกสิกรไทย")
+  bankAccountName   String   @default("บิลส้ม โดย นายสมศักดิ์")
+  bankAccountNumber String   @default("123-4-56789-0")
+  email             String?  @default("")
+  enableVat         Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Stock {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  grade      String   // 7, 6, 5, 4, 3, 2, ปัด
+  quantityKg Float    @default(0.0)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([productId, grade])
+}
+
+model StockIntake {
+  id           Int               @id @default(autoincrement())
+  rcNo         String            @unique // RC-20260805-001
+  supplierId   Int?
+  supplier     Supplier?         @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierName String            // ชื่อสวนส้ม / เกษตรกร
+  phone        String?
+  intakeDate   DateTime          @default(now())
+  totalBaskets Float?            // ส้มเข้ากี่ตะกร้า
+  basketKg     Float?            // น้ำหนักชั่งต่อตะกร้า เช่น 22 กก.
+  subTotal     Float
+  discount     Float             @default(0.0)
+  grandTotal   Float
+  remarks      String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  items        StockIntakeItem[]
+}
+
+model StockIntakeItem {
+  id            Int         @id @default(autoincrement())
+  stockIntakeId Int
+  stockIntake   StockIntake @relation(fields: [stockIntakeId], references: [id], onDelete: Cascade)
+  productId     Int?
+  product       Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName   String
+  grade         String      // 7, 6, 5, 4, 3, 2, ปัด, เสีย/ทิ้ง
+  baskets       Float?      // จำนวนตะกร้าเต็ม
+  remainderKg   Float?      // เศษ กก.
+  buyPricePerKg Float
+  weightKg      Float
+  amount        Float
+  createdAt     DateTime    @default(now())
+}
+
+model StockMovement {
+  id          Int      @id @default(autoincrement())
+  productId   Int
+  grade       String
+  changeKg    Float    // + for intake, - for sale
+  refType     String   // INTAKE, INVOICE, MANUAL, WAXING
+  refNo       String?
+  remarks     String?
+  createdAt   DateTime @default(now())
+}
+
+model WaxingJob {
+  id                 Int      @id @default(autoincrement())
+  jobNo              String   @unique // WX-20260815-001
+  jobType            String   @default("EXTERNAL_SERVICE") // INTERNAL_STOCK, EXTERNAL_SERVICE
+  customerName       String   // ชื่อลูกค้า / สวนผู้จ้างแว็กซ์
+  phone              String?
+  varietyName        String   // ชนิดส้ม / สายพันธุ์
+  totalBaskets       Float    // จำนวนส้มเข้าแว็กซ์ (ตะกร้า)
+  waxRatePerBasket   Float    @default(2.0) // ค่าร่อน/แว็กซ์ ต่อตะกร้า
+  waxAmount          Float    // ยอดเงินค่าร่อน/แว็กซ์
+  paperBaskets       Float?   @default(0.0) // จำนวนตะกร้าที่ห่อกระดาษ
+  paperRatePerBasket Float?   @default(2.0) // ค่ากระดาษ ต่อตะกร้า
+  paperAmount        Float?   @default(0.0) // ยอดเงินค่ากระดาษ
+  transportFee       Float    @default(0.0) // ค่ารถ (กรอกตามจริง)
+  grandTotal         Float    // รวมเงินค่าแว็กซ์ (ค่าร่อน + ค่ากระดาษ + ค่ารถ)
+  status             String   @default("COMPLETED") // PENDING, COMPLETED, DELIVERED
+  remarks            String?
+  jobDate            DateTime @default(now())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
