@@ -669,3 +669,47 @@ h2 {
     grid-template-columns: repeat(2, 1fr) !important;
   }
 }
+
+/* Modal Animations & Side-by-side Layout */
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-35px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.audit-modal-container {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.25rem;
+  max-width: 1180px;
+  width: 100%;
+  max-height: 92vh;
+  margin: auto;
+}
+
+@media (max-width: 900px) {
+  .audit-modal-container {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+}
